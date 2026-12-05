@@ -15,7 +15,13 @@ export async function GET(request: NextRequest) {
     // 现在可以安全地调用 db.getCache，Upstash 的 getCache 已经修复
     const data = await db.getCache(key);
     console.log(`✅ API缓存结果: ${data ? '命中' : '未命中'}`);
-    return NextResponse.json({ data });
+    // 缓存键均为全局内容（榜单/日历/集数等），允许边缘短缓存，避免每次加载都打函数+Redis
+    const cacheHeaders = {
+      'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=600',
+      'CDN-Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+      'Vercel-CDN-Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+    };
+    return NextResponse.json({ data }, { headers: cacheHeaders });
   } catch (error) {
     console.error(`❌ API缓存错误 (key: ${request.nextUrl.searchParams.get('key')}):`, error);
     console.error('错误详情:', {
